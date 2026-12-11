@@ -1,3 +1,5 @@
+> Historical documentation-folder index. For the current source list and revised instructions, see [README.md](README.md).
+
 # DOCS
 
 **Location:** `07_Final_Empty_Accepted_Rejected_System/TOOLS/DOCS`

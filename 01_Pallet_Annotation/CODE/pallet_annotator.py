@@ -6,7 +6,6 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-
 ROOT_DIR = Path(r"C:\Do_Not_Delete_PLC\original images")
 
 CLASS_DIRS = {
@@ -31,7 +30,7 @@ COLOR_EMPTY = (0, 220, 255)
 COLOR_REJECTED = (0, 255, 0)
 COLOR_ACTIVE = (255, 255, 255)
 
-
+# Read eligible source images in a stable order so sample selection is reproducible.
 def list_class_images(folder: Path) -> list[Path]:
     if not folder.is_dir():
         raise FileNotFoundError(f"Folder not found: {folder}")
@@ -50,7 +49,7 @@ def list_class_images(folder: Path) -> list[Path]:
 
     return images
 
-
+# Describe image appearance using low-resolution intensity, edges and color distribution.
 def image_feature(path: Path) -> np.ndarray | None:
     image = cv2.imread(str(path), cv2.IMREAD_COLOR)
 
@@ -99,7 +98,7 @@ def image_feature(path: Path) -> np.ndarray | None:
 
     return feature
 
-
+# Select a representative first image, then choose the farthest remaining views.
 def select_diverse_images(
     paths: list[Path],
     count: int,
@@ -164,10 +163,9 @@ def select_diverse_images(
             axis=1,
         )
 
-        minimum_distances = np.minimum(
-            minimum_distances,
-            new_distances,
-        )
+        # Keep the closest distance to any selected image without allocating
+        # another vector on every selection step.
+        np.minimum(minimum_distances, new_distances, out=minimum_distances)
 
         minimum_distances[selected_indices] = -1.0
 
@@ -176,7 +174,7 @@ def select_diverse_images(
         for index in selected_indices
     ]
 
-
+# Resume existing annotations instead of replacing previous work.
 def load_annotations() -> dict:
     if not ANNOTATION_FILE.exists():
         return {
@@ -204,7 +202,7 @@ def load_annotations() -> dict:
 
     return data
 
-
+# Write a temporary JSON and replace the old file only after the write succeeds.
 def save_annotations(data: dict) -> None:
     temporary = ANNOTATION_FILE.with_suffix(".json.tmp")
 
@@ -218,7 +216,7 @@ def save_annotations(data: dict) -> None:
 
     temporary.replace(ANNOTATION_FILE)
 
-
+# Reuse the saved selection; choose diverse images only for a new annotation session.
 def build_or_restore_selection(
     annotations: dict,
 ) -> list[dict]:
@@ -302,7 +300,7 @@ def build_or_restore_selection(
 
     return samples
 
-
+# Map the annotation class to the stored label values.
 def class_values(
     class_name: str,
 ) -> tuple[bool, bool]:
@@ -316,7 +314,7 @@ def class_values(
         f"Unknown class: {class_name}"
     )
 
-
+# Use a consistent visual color for each annotation class.
 def class_color(
     class_name: str,
 ) -> tuple[int, int, int]:
@@ -325,7 +323,7 @@ def class_color(
 
     return COLOR_REJECTED
 
-
+# Keep mouse interaction, image navigation and saved boxes in one UI state object.
 class PalletAnnotator:
     def __init__(
         self,
@@ -357,6 +355,7 @@ class PalletAnnotator:
             self.mouse_callback,
         )
 
+    # Find the first image that still needs annotation.
     def find_resume_index(self) -> int:
         for index, sample in enumerate(self.samples):
             record = self.annotations["images"].get(
@@ -371,9 +370,11 @@ class PalletAnnotator:
 
         return 0
 
+    # Read the current entry from the fixed image selection.
     def current_sample(self) -> dict:
         return self.samples[self.index]
 
+    # Load the selected image and rebuild the display geometry.
     def load_current_image(self) -> None:
         sample = self.current_sample()
 
@@ -416,6 +417,7 @@ class PalletAnnotator:
         self.start_point = None
         self.current_point = None
 
+    # Persist the current boxes and image dimensions in original coordinates.
     def save_current(
         self,
         reviewed: bool | None = None,
@@ -455,6 +457,7 @@ class PalletAnnotator:
             self.annotations
         )
 
+    # Undo display scaling so annotations match the original image.
     def display_to_original(
         self,
         x: int,
@@ -495,6 +498,7 @@ class PalletAnnotator:
 
         return original_x, original_y
 
+    # Handle drag start, box updates and completed bounding boxes.
     def mouse_callback(
         self,
         event,
@@ -576,6 +580,7 @@ class PalletAnnotator:
 
             self.save_current()
 
+    # Draw the current annotations and controls without changing the saved source image.
     def render(self) -> np.ndarray:
         if self.image is None:
             raise RuntimeError(
@@ -729,6 +734,7 @@ class PalletAnnotator:
 
         return canvas
 
+    # Move forward while preserving the current annotation.
     def next_image(self) -> None:
         if not self.current_boxes:
             print(
@@ -754,6 +760,7 @@ class PalletAnnotator:
         self.index += 1
         self.load_current_image()
 
+    # Move backward to inspect an earlier annotation.
     def previous_image(self) -> None:
         self.save_current()
 
@@ -763,6 +770,7 @@ class PalletAnnotator:
         self.index -= 1
         self.load_current_image()
 
+    # Process the annotator keyboard and mouse loop.
     def run(self) -> None:
         self.load_current_image()
 
@@ -840,7 +848,7 @@ class PalletAnnotator:
             ANNOTATION_FILE,
         )
 
-
+# Open the existing annotation project and start the interactive session.
 def main() -> None:
     annotations = load_annotations()
 
@@ -880,7 +888,6 @@ def main() -> None:
     )
 
     annotator.run()
-
 
 if __name__ == "__main__":
     main()

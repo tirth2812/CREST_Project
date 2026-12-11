@@ -1,3 +1,5 @@
+# Historical YOLO11 live object-presence experiment. The final YOLO26 runtime lives in Stage 07.
+
 from pathlib import Path
 import importlib.util
 import time
@@ -72,6 +74,7 @@ SAVE_DIR.mkdir(
 # LOAD STAGE 08 FUNCTIONS
 # ============================================================
 
+# Load the dynamic detector helper and apply this experiment’s saved settings.
 def load_pallet_stage():
 
     spec = importlib.util.spec_from_file_location(
@@ -97,6 +100,7 @@ def load_pallet_stage():
 # README
 # ============================================================
 
+# Record the historical standalone model, calibration and key bindings.
 def write_readme():
 
     text = f"""
@@ -219,6 +223,7 @@ collected from the conveyor.
 # CROP PALLET
 # ============================================================
 
+# Extract a bounded pallet crop with the existing padding.
 def crop_pallet(frame, box):
 
     height, width = frame.shape[:2]
@@ -274,6 +279,7 @@ def crop_pallet(frame, box):
 # NORMALIZE CLASS NAME
 # ============================================================
 
+# Translate the classifier label into the stage’s EMPTY/OBJECT_PRESENT vocabulary.
 def normalize_class_name(name):
 
     text = str(name).strip().upper()
@@ -305,6 +311,7 @@ def normalize_class_name(name):
 # CLASSIFY PALLET CROP
 # ============================================================
 
+# Run the historical classifier on one crop and return its top class and confidence.
 def classify_pallet(
     classifier,
     crop,
@@ -351,6 +358,7 @@ def classify_pallet(
 # DRAW RESULT
 # ============================================================
 
+# Overlay the tracked pallet states on a copy of the camera image.
 def draw_result(
     frame,
     outer_polygon,
@@ -592,6 +600,7 @@ def draw_result(
 # MAIN
 # ============================================================
 
+# Combine the historical detector, region filter, tracker and classifier in one live loop.
 def main():
 
     write_readme()
@@ -719,6 +728,7 @@ def main():
 
         cap.read()
 
+    mask_shape = None
     while True:
 
         success, frame = cap.read()
@@ -731,14 +741,11 @@ def main():
 
             break
 
-        (
-            ring_mask,
-            outer_polygon,
-            inner_polygon,
-        ) = pallet_stage.create_ring_mask(
-            frame.shape,
-            boundary,
-        )
+        # The boundary is fixed during this loop. Reuse its mask and polygons
+        # until the camera resolution changes.
+        if mask_shape != frame.shape[:2]:
+            ring_mask, outer_polygon, inner_polygon = pallet_stage.create_ring_mask(frame.shape, boundary)
+            mask_shape = frame.shape[:2]
 
         raw_detections = (
             pallet_stage.get_yolo_detections(

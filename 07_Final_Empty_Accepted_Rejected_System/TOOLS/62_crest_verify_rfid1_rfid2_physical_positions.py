@@ -51,7 +51,7 @@ CAMERA_INDEX = 1
 HISTORICAL_TOP = (1123, 578, 1183, 675)
 HISTORICAL_BOTTOM = (823, 734, 884, 815)
 
-
+# Scale saved camera rectangles; their historical labels do not establish electrical reader placement.
 def load_camera_rois():
     top, bottom = HISTORICAL_TOP, HISTORICAL_BOTTOM
     if not CONFIG.is_file():
@@ -76,7 +76,6 @@ def load_camera_rois():
         print("Warning: station ROI configuration unreadable; using historical coordinates:", exc)
     return top, bottom
 
-
 def read_words(plc, tags):
     """Read exactly four input words, first batch, then individual fallback."""
     try:
@@ -97,7 +96,7 @@ def read_words(plc, tags):
             vals.append(int(result.Value))
         return tuple(vals)
 
-
+# Poll input words in a background thread and enqueue new physical tag events.
 def plc_poll_thread(stop, events, status):
     try:
         from pylogix import PLC
@@ -148,7 +147,7 @@ def plc_poll_thread(stop, events, status):
         status["error"] = f"PLC session error: {exc}"
         print(status["error"], flush=True)
 
-
+# Draw outlined text so the read-only diagnostic stays legible over camera footage.
 def draw_label(frame, message, origin, color, size=0.85):
     import cv2
     cv2.putText(frame, message, origin, cv2.FONT_HERSHEY_SIMPLEX,
@@ -156,7 +155,7 @@ def draw_label(frame, message, origin, color, size=0.85):
     cv2.putText(frame, message, origin, cv2.FONT_HERSHEY_SIMPLEX,
                 size, color, 2, cv2.LINE_AA)
 
-
+# Overlay physical regions and the latest reader event on a copy of the frame.
 def annotate_frame(frame, top, bottom, last, status):
     import cv2
     height, width = frame.shape[:2]
@@ -184,7 +183,7 @@ def annotate_frame(frame, top, bottom, last, status):
         draw_label(frame, "Waiting for new tag event...", (18, 103), (200, 200, 200), 0.7)
     return frame
 
-
+# Start the read-only diagnostic or run the offline mapping check; never write PLC tags.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--self-test", action="store_true")
@@ -240,7 +239,8 @@ def main():
                 if not ok:
                     print("Camera frame unavailable; close this diagnostic with Q or Ctrl+C.")
                     break
-                display = annotate_frame(frame.copy(), top, bottom, last, status) if frame is not None else None
+                # Only render frames that will be saved or shown. The old first
+                # render was overwritten before it could reach the display.
                 while not events.empty():
                     current = events.get_nowait()
                     last = current
@@ -274,7 +274,6 @@ def main():
             cv2.destroyAllWindows()
         print("Saved RFID events:", log_path, flush=True)
         print("Do not infer top/bottom from old file names; verify against event snapshots.")
-
 
 if __name__ == "__main__":
     main()

@@ -1,47 +1,30 @@
 # train_yolo26_pallet_localizer.py
 
-**Stage:** Earlier pallet detection training and evaluation
-**Source path in package:** `02_YOLO_Pallet_Detection/CODE/train_yolo26_pallet_localizer.py`
+**Purpose:** Historical 20-image YOLO26 detector training
 
-## Purpose
+Load existing annotation and split files, prepare YOLO labels, train the earlier detector, evaluate and save result images. The fallback source-image scan is indexed once per run.
 
-Source module named `train_yolo26_pallet_localizer`. Its responsibilities should be verified from the functions and source references below; the original file has no module-level description.
+## Operating notes
 
-## Original file
+Historical recipe (10/5/5 split), not the improved Stage 00 model. Run only in a disposable copy using `python train_yolo26_pallet_localizer.py --allow-rebuild`, because it rebuilds generated data and replaces weights. Requires the original annotation files and GPU environment.
 
-Copied from `C:\Do_Not_Delete_PLC\Conference\02_YOLO_Pallet_Detection\CODE\train_yolo26_pallet_localizer.py`. This README is generated; the Python file is unchanged.
+See the [stage code guide](README.md) for the larger pipeline.
 
-## Operational context
+## Source map
+| Function or class | Line |
+|---|---:|
+| `load_json` | 48 |
+| `recreate_directory` | 55 |
+| `source_image_index` | 61 |
+| `find_source_image` | 70 |
+| `get_annotation_entry` | 84 |
+| `yolo_label_line` | 98 |
+| `create_subset` | 115 |
+| `metric_value` | 167 |
+| `evaluate_model` | 172 |
+| `save_test_visuals` | 188 |
+| `main` | 204 |
 
-This module is retained as a development, annotation, training, live-stage or evaluation artifact. Do not assume it is the default live entrypoint. Read its arguments and source before using it with lab hardware.
+## Verification scope
 
-## Source code map
-
-These entries are extracted from the copied file; the text in the last column is an overview, not a replacement for reading implementation details.
-
-### Top-level functions
-
-| Function | Line | Responsibility |
-|---|---:|---|
-| `load_json()` | 45 | Handles load json; precise behavior is in the source. |
-| `recreate_directory()` | 52 | Handles recreate directory; precise behavior is in the source. |
-| `find_source_image()` | 58 | Handles find source image; precise behavior is in the source. |
-| `get_annotation_entry()` | 72 | Handles get annotation entry; precise behavior is in the source. |
-| `yolo_label_line()` | 86 | Handles yolo label line; precise behavior is in the source. |
-| `create_subset()` | 103 | Handles create subset; precise behavior is in the source. |
-| `metric_value()` | 155 | Handles metric value; precise behavior is in the source. |
-| `evaluate_model()` | 160 | Handles evaluate model; precise behavior is in the source. |
-| `save_test_visuals()` | 176 | Handles save test visuals; precise behavior is in the source. |
-| `main()` | 192 | Run the program's main processing loop. |
-
-## Imported Python modules
-
-`cv2`, `json`, `pathlib`, `shutil`, `torch`, `ultralytics`
-
-## Model filenames visible in source
-
-`best.pt`, `pallet_yolo26n_best.pt`, `yolo26n.pt`
-
-## Preservation
-
-Only this Markdown document was generated; the program source has not been edited.
+Syntax checked. Targeted offline checks are summarized in the [package audit](../../PACKAGE_AUDIT.md). No new real model inference, retraining or physical actuation is claimed.

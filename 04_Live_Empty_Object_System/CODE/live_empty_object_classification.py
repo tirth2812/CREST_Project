@@ -1,9 +1,10 @@
+# Historical YOLO11 manual crop collector, not the final automated three-model runtime.
+
 from pathlib import Path
 from datetime import datetime
 
 import cv2
 from ultralytics import YOLO
-
 
 ROOT = Path(
     r"C:\Do_Not_Delete_PLC\original images"
@@ -34,7 +35,6 @@ OBJECT_SAVE_DIR = Path(
     r"C:\Do_Not_Delete_PLC\PLC\PLC\close_original\rejcted"
 )
 
-
 SCREENSHOT_DIR.mkdir(
     parents=True,
     exist_ok=True
@@ -50,7 +50,6 @@ OBJECT_SAVE_DIR.mkdir(
     exist_ok=True
 )
 
-
 # ============================================================
 # CAMERA
 # ============================================================
@@ -61,7 +60,6 @@ CAMERA_WIDTH = 1920
 CAMERA_HEIGHT = 1080
 CAMERA_FPS = 30
 
-
 # ============================================================
 # YOLO
 # ============================================================
@@ -71,7 +69,6 @@ PALLET_IMAGE_SIZE = 960
 PALLET_NMS_IOU = 0.60
 
 MAX_PALLETS = 6
-
 
 # ============================================================
 # CONVEYOR AREA
@@ -88,7 +85,6 @@ ROI_ZONES = [
     (0.77, 0.47, 0.96, 0.94),
 ]
 
-
 # ============================================================
 # LABELS
 # ============================================================
@@ -102,7 +98,6 @@ manual_labels = [
     "EMPTY",
 ]
 
-
 # ============================================================
 # FREEZE STORAGE
 # ============================================================
@@ -115,11 +110,11 @@ frozen_pallets = []
 
 frozen_crops = []
 
-
 # ============================================================
 # HELPERS
 # ============================================================
 
+# Reject detections whose normalized centers fall outside the historical collection regions.
 def center_inside_conveyor(
     center_x,
     center_y,
@@ -141,7 +136,7 @@ def center_inside_conveyor(
 
     return False
 
-
+# Change the manual EMPTY/OBJECT_PRESENT label for a frozen pallet crop.
 def toggle_label(index):
 
     if manual_labels[index] == "EMPTY":
@@ -156,13 +151,12 @@ def toggle_label(index):
             "EMPTY"
         )
 
-
+# Reset the six historical manual labels before the next collection session.
 def reset_labels():
 
     for i in range(6):
 
         manual_labels[i] = "EMPTY"
-
 
 # ============================================================
 # MODEL
@@ -173,7 +167,6 @@ if not PALLET_MODEL_PATH.exists():
     raise FileNotFoundError(
         f"Missing model:\n{PALLET_MODEL_PATH}"
     )
-
 
 print("=" * 75)
 print("CREST - SAFE MIXED PALLET DATA COLLECTION")
@@ -193,11 +186,9 @@ print("IMPORTANT:")
 print("Freeze with F BEFORE labeling.")
 print()
 
-
 pallet_model = YOLO(
     str(PALLET_MODEL_PATH)
 )
-
 
 # ============================================================
 # CAMERA
@@ -208,7 +199,6 @@ cap = cv2.VideoCapture(
     cv2.CAP_DSHOW
 )
 
-
 if not cap.isOpened():
 
     cap.release()
@@ -217,13 +207,11 @@ if not cap.isOpened():
         CAMERA_INDEX
     )
 
-
 if not cap.isOpened():
 
     raise RuntimeError(
         "Could not open camera index 1."
     )
-
 
 cap.set(
     cv2.CAP_PROP_FRAME_WIDTH,
@@ -240,7 +228,6 @@ cap.set(
     CAMERA_FPS
 )
 
-
 WINDOW_NAME = (
     "CREST - SAFE MIXED DATA COLLECTION"
 )
@@ -256,7 +243,6 @@ cv2.resizeWindow(
     720
 )
 
-
 # ============================================================
 # LIVE LOOP
 # ============================================================
@@ -264,7 +250,6 @@ cv2.resizeWindow(
 current_frame = None
 current_pallets = []
 current_crops = []
-
 
 while True:
 
@@ -284,11 +269,9 @@ while True:
 
             break
 
-
         frame_height, frame_width = (
             frame.shape[:2]
         )
-
 
         results = pallet_model.predict(
 
@@ -307,9 +290,7 @@ while True:
             verbose=False,
         )
 
-
         possible_pallets = []
-
 
         if results:
 
@@ -321,20 +302,10 @@ while True:
                 len(result.boxes) > 0
             ):
 
-                boxes = (
-                    result.boxes.xyxy
-                    .detach()
-                    .cpu()
-                    .numpy()
-                )
-
-                scores = (
-                    result.boxes.conf
-                    .detach()
-                    .cpu()
-                    .numpy()
-                )
-
+                # Transfer the detection tensor once rather than synchronizing twice.
+                cpu_boxes = result.boxes.cpu()
+                boxes = cpu_boxes.xyxy.detach().numpy()
+                scores = cpu_boxes.conf.detach().numpy()
 
                 for box, score in zip(
                     boxes,
@@ -353,7 +324,6 @@ while True:
                     center_y = (
                         y1 + y2
                     ) / 2.0
-
 
                     if center_inside_conveyor(
                         center_x,
@@ -379,7 +349,6 @@ while True:
                             }
                         )
 
-
         # Keep strongest 6
         possible_pallets.sort(
             key=lambda item:
@@ -387,13 +356,11 @@ while True:
             reverse=True
         )
 
-
         current_pallets = (
             possible_pallets[
                 :MAX_PALLETS
             ]
         )
-
 
         # Stable display order for current frozen frame
         current_pallets.sort(
@@ -403,16 +370,13 @@ while True:
             )
         )
 
-
         current_crops = []
-
 
         for detection in current_pallets:
 
             x1, y1, x2, y2 = (
                 detection["bbox"]
             )
-
 
             box_width = (
                 x2 - x1
@@ -422,7 +386,6 @@ while True:
                 y2 - y1
             )
 
-
             pad_x = int(
                 box_width * 0.08
             )
@@ -430,7 +393,6 @@ while True:
             pad_y = int(
                 box_height * 0.12
             )
-
 
             crop_x1 = max(
                 0,
@@ -452,22 +414,18 @@ while True:
                 y2 + pad_y
             )
 
-
             crop = frame[
                 crop_y1:crop_y2,
                 crop_x1:crop_x2
             ]
 
-
             current_crops.append(
                 crop.copy()
             )
 
-
         current_frame = (
             frame.copy()
         )
-
 
     # ========================================================
     # USE FROZEN OR LIVE DATA
@@ -501,14 +459,12 @@ while True:
             current_crops
         )
 
-
     # ========================================================
     # DRAW PALLETS
     # ========================================================
 
     empty_count = 0
     object_count = 0
-
 
     for index, detection in enumerate(
         display_pallets
@@ -518,11 +474,9 @@ while True:
             detection["bbox"]
         )
 
-
         label = (
             manual_labels[index]
         )
-
 
         if label == "EMPTY":
 
@@ -544,7 +498,6 @@ while True:
 
             object_count += 1
 
-
         cv2.rectangle(
             display_frame,
             (x1, y1),
@@ -552,7 +505,6 @@ while True:
             color,
             3
         )
-
 
         cv2.putText(
             display_frame,
@@ -571,7 +523,6 @@ while True:
             cv2.LINE_AA
         )
 
-
     # ========================================================
     # INFO PANEL
     # ========================================================
@@ -584,14 +535,12 @@ while True:
         -1
     )
 
-
     mode_text = (
         "FROZEN - LABEL NOW"
         if frozen
         else
         "LIVE - PRESS F TO FREEZE"
     )
-
 
     cv2.putText(
         display_frame,
@@ -607,7 +556,6 @@ while True:
         2
     )
 
-
     cv2.putText(
         display_frame,
         f"PALLETS: {len(display_crops)} / 6",
@@ -617,7 +565,6 @@ while True:
         (255, 255, 255),
         2
     )
-
 
     cv2.putText(
         display_frame,
@@ -629,7 +576,6 @@ while True:
         2
     )
 
-
     cv2.putText(
         display_frame,
         f"OBJECT: {object_count}",
@@ -639,7 +585,6 @@ while True:
         (0, 0, 255),
         2
     )
-
 
     cv2.putText(
         display_frame,
@@ -651,7 +596,6 @@ while True:
         2
     )
 
-
     cv2.putText(
         display_frame,
         "R=Reset  S=Screenshot  Q=Quit",
@@ -662,18 +606,15 @@ while True:
         2
     )
 
-
     cv2.imshow(
         WINDOW_NAME,
         display_frame
     )
 
-
     key = (
         cv2.waitKey(1)
         & 0xFF
     )
-
 
     # ========================================================
     # QUIT
@@ -686,7 +627,6 @@ while True:
     ):
 
         break
-
 
     # ========================================================
     # FREEZE
@@ -735,7 +675,6 @@ while True:
                 "Now set labels using keys 1-6."
             )
 
-
     # ========================================================
     # UNFREEZE
     # ========================================================
@@ -753,7 +692,6 @@ while True:
         print(
             "Returned to LIVE mode."
         )
-
 
     # ========================================================
     # TOGGLE LABELS ONLY WHEN FROZEN
@@ -789,7 +727,6 @@ while True:
                 f"{manual_labels[index]}"
             )
 
-
     # ========================================================
     # RESET LABELS
     # ========================================================
@@ -801,7 +738,6 @@ while True:
         print(
             "All labels reset to EMPTY."
         )
-
 
     # ========================================================
     # SAVE LABELED FROZEN CROPS
@@ -817,7 +753,6 @@ while True:
 
             continue
 
-
         if len(frozen_crops) != 6:
 
             print(
@@ -826,17 +761,14 @@ while True:
 
             continue
 
-
         timestamp = (
             datetime.now().strftime(
                 "%Y%m%d_%H%M%S_%f"
             )
         )
 
-
         saved_empty = 0
         saved_object = 0
-
 
         for index, (
             crop,
@@ -877,12 +809,10 @@ while True:
 
                 saved_object += 1
 
-
             cv2.imwrite(
                 str(save_path),
                 crop
             )
-
 
         print()
         print("=" * 45)
@@ -904,7 +834,6 @@ while True:
             "Press U for next live sample."
         )
 
-
     # ========================================================
     # SCREENSHOT
     # ========================================================
@@ -917,7 +846,6 @@ while True:
             )
         )
 
-
         save_path = (
             SCREENSHOT_DIR
             / (
@@ -925,7 +853,6 @@ while True:
                 f"{timestamp}.jpg"
             )
         )
-
 
         cv2.imwrite(
             str(save_path),
@@ -936,7 +863,6 @@ while True:
             "Screenshot:",
             save_path
         )
-
 
 cap.release()
 

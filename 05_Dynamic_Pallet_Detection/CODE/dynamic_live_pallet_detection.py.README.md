@@ -1,61 +1,36 @@
 # dynamic_live_pallet_detection.py
 
-**Stage:** Dynamic detection and tracking
-**Source path in package:** `05_Dynamic_Pallet_Detection/CODE/dynamic_live_pallet_detection.py`
+**Purpose:** Historical dynamic pallet detector
 
-## Purpose
+Calibrate the outer and inner conveyor boundaries, filter raw boxes to the valid ring, update the tracker and draw confirmed boxes. The standalone loop caches the mask and transfers detections to CPU once.
 
-Historical tracking-stage implementation; the final runtimes load the Stage 07 copy.
+## Operating notes
 
-## Original file
+Uses the historical YOLO11 checkpoint and lab paths. Stage 07 uses a different helper; never swap the two copies merely because the filenames match.
 
-Copied from `C:\Do_Not_Delete_PLC\Conference\05_Dynamic_Pallet_Detection\CODE\dynamic_live_pallet_detection.py`. This README is generated; the Python file is unchanged.
+See the [stage code guide](README.md) for the larger pipeline.
 
-## Required at runtime
+## Source map
+| Function or class | Line |
+|---|---:|
+| `write_readme` | 55 |
+| `point_distance` | 243 |
+| `normalize_points` | 251 |
+| `denormalize_points` | 262 |
+| `clean_polygon` | 277 |
+| `save_boundary` | 312 |
+| `load_boundary` | 338 |
+| `create_ring_mask` | 378 |
+| `calibration_screen` | 414 |
+| `box_iou` | 769 |
+| `ring_overlap_ratio` | 819 |
+| `box_center_inside_ring` | 881 |
+| `DynamicTracker` | 922 |
+| `get_yolo_detections` | 1057 |
+| `filter_by_ring` | 1115 |
+| `draw_live_frame` | 1157 |
+| `main` | 1342 |
 
-The final scripts load this module from their `CODE` directory. Keep the matching Stage 07 copy beside Phase 97 and Phase 98.
+## Verification scope
 
-The final application uses tracker objects and boundary helpers from this module; do not modify it during documentation cleanup.
-
-## Source code map
-
-These entries are extracted from the copied file; the text in the last column is an overview, not a replacement for reading implementation details.
-
-### Classes
-
-| Class | Line | Responsibility |
-|---|---:|---|
-| `DynamicTracker` | 905 | Implements `DynamicTracker`; see the indicated code section. |
-
-### Top-level functions
-
-| Function | Line | Responsibility |
-|---|---:|---|
-| `write_readme()` | 52 | Handles write readme; precise behavior is in the source. |
-| `point_distance()` | 239 | Handles point distance; precise behavior is in the source. |
-| `normalize_points()` | 246 | Handles normalize points; precise behavior is in the source. |
-| `denormalize_points()` | 256 | Handles denormalize points; precise behavior is in the source. |
-| `clean_polygon()` | 270 | Handles clean polygon; precise behavior is in the source. |
-| `save_boundary()` | 304 | Handles save boundary; precise behavior is in the source. |
-| `load_boundary()` | 329 | Handles load boundary; precise behavior is in the source. |
-| `create_ring_mask()` | 368 | Handles create ring mask; precise behavior is in the source. |
-| `calibration_screen()` | 403 | Handles calibration screen; precise behavior is in the source. |
-| `box_iou()` | 755 | Calculate intersection-over-union between boxes. |
-| `ring_overlap_ratio()` | 804 | Handles ring overlap ratio; precise behavior is in the source. |
-| `box_center_inside_ring()` | 865 | Handles box center inside ring; precise behavior is in the source. |
-| `get_yolo_detections()` | 1038 | Handles get yolo detections; precise behavior is in the source. |
-| `filter_by_ring()` | 1093 | Handles filter by ring; precise behavior is in the source. |
-| `draw_live_frame()` | 1134 | Handles draw live frame; precise behavior is in the source. |
-| `main()` | 1318 | Run the program's main processing loop. |
-
-## Imported Python modules
-
-`cv2`, `json`, `math`, `numpy`, `pathlib`, `time`, `ultralytics`
-
-## Model filenames visible in source
-
-`pallet_yolo11n_best.pt`
-
-## Preservation
-
-Only this Markdown document was generated; the program source has not been edited.
+Syntax checked. Targeted offline checks are summarized in the [package audit](../../PACKAGE_AUDIT.md). No new real model inference, retraining or physical actuation is claimed.

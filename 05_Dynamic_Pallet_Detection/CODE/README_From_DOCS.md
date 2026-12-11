@@ -1,3 +1,5 @@
+> Historical documentation-folder index. For the current source list and revised instructions, see [README.md](README.md).
+
 # DOCS
 
 **Location:** `05_Dynamic_Pallet_Detection/CODE/DOCS`

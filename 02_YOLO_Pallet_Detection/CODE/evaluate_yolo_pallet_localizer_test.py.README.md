@@ -1,28 +1,18 @@
 # evaluate_yolo_pallet_localizer_test.py
 
-**Stage:** Earlier pallet detection training and evaluation
-**Source path in package:** `02_YOLO_Pallet_Detection/CODE/evaluate_yolo_pallet_localizer_test.py`
+**Purpose:** Historical YOLO11 held-out evaluation
 
-## Purpose
+Load the original helper and locked test configuration, evaluate five images and compare detections with ground truth. One CPU transfer supplies both coordinates and confidence scores.
 
-Source module named `evaluate_yolo_pallet_localizer_test`. Its responsibilities should be verified from the functions and source references below; the original file has no module-level description.
+## Operating notes
 
-## Original file
+This legacy script requires original lab files, including `crest_pipeline.py` and YOLO11 weights, which are not part of this branch. It is not an evaluation script for the improved Stage 00 detector.
 
-Copied from `C:\Do_Not_Delete_PLC\Conference\02_YOLO_Pallet_Detection\CODE\evaluate_yolo_pallet_localizer_test.py`. This README is generated; the Python file is unchanged.
+See the [stage code guide](README.md) for the larger pipeline.
 
-## Operational context
+## Source map
+This historical program executes a sequence at module level; the commented source sections describe its loading, processing and output steps.
 
-This module is retained as a development, annotation, training, live-stage or evaluation artifact. Do not assume it is the default live entrypoint. Read its arguments and source before using it with lab hardware.
+## Verification scope
 
-## Imported Python modules
-
-`cv2`, `importlib.util`, `json`, `pathlib`, `sys`, `ultralytics`
-
-## Model filenames visible in source
-
-`pallet_yolo11n_best.pt`
-
-## Preservation
-
-Only this Markdown document was generated; the program source has not been edited.
+Syntax checked. Targeted offline checks are summarized in the [package audit](../../PACKAGE_AUDIT.md). No new real model inference, retraining or physical actuation is claimed.

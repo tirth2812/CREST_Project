@@ -54,3 +54,7 @@ The original conveyor boundary is included. Three saved calibrations were absent
 ## Validation status
 
 The project report documents historical evaluation results. Do not attribute those measurements to the optimized release without benchmarking it. See [PACKAGE_AUDIT.md](PACKAGE_AUDIT.md) for what was checked and what still requires hardware validation.
+
+## Stage-wise source maintenance
+
+Each retained Python tool has been reviewed. See the `CODE/README.md` and `TOOLS/README.md` files for the stage-specific changes and historical dependencies. The two final runtime scripts remain unchanged from the previous release commit. New classifier reproduction scripts are explicitly identified as new recipes, not recovered original final training scripts. Dataset images, labels, trained weights, saved configurations and original result artifacts remain unchanged by this follow-up patch. No GPU retraining or physical testing was performed.

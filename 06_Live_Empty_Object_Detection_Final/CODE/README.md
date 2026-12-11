@@ -19,3 +19,11 @@ Python programs and supporting scripts used by this stage. See per-code READMEs 
 `.py`: 1
 
 ## Traceability
+
+## Stage-wise source review
+
+`live_object_detection_on_pallet.py` is the historical YOLO11 two-model live system. It caches the fixed conveyor mask, retains its existing crop and classifier behavior, and requires the original lab assets. For the final three-model YOLO26 inspection system, use Stage 07.
+
+## Current Python files
+
+- [`live_object_detection_on_pallet.py`](live_object_detection_on_pallet.py) — [code guide](live_object_detection_on_pallet.py.README.md)

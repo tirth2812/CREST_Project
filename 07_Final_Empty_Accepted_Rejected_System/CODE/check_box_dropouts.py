@@ -1,5 +1,7 @@
+# Historical log-analysis utility: count missing or held bounding boxes from recorded CSV data.
+
 import csv, sys, glob, os
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 folder = r"C:\Do_Not_Delete_PLC\Conference\07_Final_Empty_Accepted_Rejected_System\RESULTS\50_RFID1_Ground_Truth_Log"
 path = sys.argv[1] if len(sys.argv) > 1 else max(glob.glob(os.path.join(folder, "frames_*.csv")), key=os.path.getmtime)
@@ -16,7 +18,9 @@ with open(path, newline="") as f:
 order = sorted(frames)
 counts = [len(frames[n]) for n in order]
 print("frames:", len(order), " box count min/max:", min(counts), max(counts))
-usual = max(set(counts), key=counts.count)
+# Count each possible box count once instead of rescanning every frame per count.
+frequencies = Counter(counts)
+usual = max(set(counts), key=frequencies.get)
 print("most common count:", usual)
 
 start = None

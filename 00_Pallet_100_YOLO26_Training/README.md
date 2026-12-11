@@ -16,11 +16,13 @@ DATASET/100_IMAGE_DETECTOR stores images, labels and data.yaml from the correcte
 
 ## Stage inventory
 
-- 0 code/source files
+- 2 Python training/evaluation files
 - 118 image files
 - 2 model checkpoint files
 
 ## Browse folders
+
+- [CODE](CODE/README.md)
 
 - [DATASET](DATASET/README.md)
 - [RESULTS](RESULTS/README.md)

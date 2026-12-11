@@ -56,7 +56,7 @@ These are labeled image crops or classification samples, **not** the 100 full ca
 | Weight decay | 0.0005 |
 | Random seed | 42 |
 
-These are the recorded settings of the available training implementation. The selected deployment checkpoint and completed-epoch history should be checked against saved run artifacts when reporting exact training duration.
+These are the recorded core settings of the final experiment; the original final training implementation is not present. The selected deployment checkpoint and completed-epoch history should be checked against saved run artifacts when reporting exact training duration.
 
 ## 5. Original validation and held-out results
 
@@ -96,18 +96,23 @@ This stage documents the **second trained neural network**. Stage 04 shows how t
 
 The list below was generated from Git-tracked files on `conveyor-upload` when this README was installed. It is an inventory, not an instruction to run every script.
 
-**Tracked files in this stage (excluding this README): 165**
+**Tracked files in this stage (excluding this README): 167**
 
 ### Folder overview
-- `CODE/` — 4 tracked file(s)
+- `CODE/` — 6 tracked file(s)
 - `DATASET/` — 159 tracked file(s)
 - `MODEL/` — 2 tracked file(s)
 
 ### Python source files
-- `CODE/train_yolo26_empty_object_classifier.py`
+- `CODE/train_yolo26_empty_object_classifier.py` (historical)
+- `CODE/train_final_empty_object.py` (new reproduction recipe)
 
 ### Model checkpoints
 - `MODEL/empty_object_yolo26n_cls_best.pt`
 
 ### Configuration files
 - No YAML/JSON file is tracked inside this stage.
+
+## Training code clarification
+
+The [CODE guide](CODE/README.md) distinguishes the older 95/25 fair comparison from the new final-dataset reproduction script. The core settings above are recorded settings, not the settings of the older trainer.

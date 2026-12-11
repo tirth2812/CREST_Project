@@ -24,7 +24,6 @@ RFID_MAP = {
 }
 NO_TAG = (0, 0, 0, 0)
 
-
 def read_one_reader(plc, tags):
     """Read four words of exactly one RFID reader (read-only)."""
     responses = plc.Read(tags)
@@ -42,11 +41,11 @@ def read_one_reader(plc, tags):
         values.append(int(response.Value))
     return tuple(values)
 
-
+# Format a timestamp for the terminal arrival log.
 def stamp():
     return datetime.now().strftime("%H:%M:%S.%f")[:-3]
 
-
+# Select one reader, poll its input words and print new arrivals without sending output commands.
 def main():
     parser = argparse.ArgumentParser(
         description="Check physical pallets using one CREST RFID reader at a time"
@@ -72,6 +71,8 @@ def main():
             "pylogix is missing. In vlm_env run: python -m pip install pylogix"
         )
 
+    # Keep arrival history separate from PLC communication health. Two empty
+    # samples clear the arrival latch; an error is not evidence of an empty station.
     last_pallet = None
     consecutive_empty = 0
     consecutive_errors = 0
@@ -94,6 +95,7 @@ def main():
                     time.sleep(0.3)
                     continue
 
+                # Decode the four-word physical identity only after a successful read.
                 if words == NO_TAG:
                     consecutive_empty += 1
                     if consecutive_empty >= 2:
@@ -122,7 +124,6 @@ def main():
                 time.sleep(0.08)
     except KeyboardInterrupt:
         print("\nStopped. No PLC values were changed.", flush=True)
-
 
 if __name__ == "__main__":
     main()

@@ -68,41 +68,43 @@ MANIFEST = []
 SOURCE_LOG = []
 WARNINGS = []
 
-
+# Parse training CSV columns while reading; retain missing numbers as NaN.
 def read_csv(path: Path):
     with path.open("r", encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
-    if not rows:
+        reader = csv.DictReader(f)
+        # Ultralytics CSVs sometimes contain spaces around column names.
+        fields = {str(k).strip(): [] for k in (reader.fieldnames or []) if k is not None}
+        seen_row = False
+        for row in reader:
+            seen_row = True
+            for orig_name, val in row.items():
+                if orig_name is None:
+                    continue
+                k = orig_name.strip()
+                try:
+                    fields[k].append(float((val or "").strip()))
+                except (ValueError, AttributeError):
+                    fields[k].append(float("nan"))
+    if not seen_row:
         return None
-    # Ultralytics CSVs sometimes contain spaces around column names.
-    fields = {str(k).strip(): [] for k in rows[0] if k is not None}
-    for row in rows:
-        for orig_name, val in row.items():
-            if orig_name is None:
-                continue
-            k = orig_name.strip()
-            try:
-                fields[k].append(float((val or "").strip()))
-            except (ValueError, AttributeError):
-                fields[k].append(float("nan"))
     return {k: np.asarray(v, dtype=float) for k, v in fields.items()}
 
-
+# Return the first available metric column among known alternative names.
 def value(data, *candidates):
     for k in candidates:
         if k in data:
             return np.asarray(data[k], dtype=float)
     return None
 
-
+# Recognize a detector training log by its metrics or losses.
 def is_detector(data):
     return any("mAP50" in k or "box_loss" in k for k in data)
 
-
+# Recognize classification logs by their accuracy or loss columns.
 def is_classifier(data):
     return any("accuracy_top1" in k or k == "train/loss" for k in data)
 
-
+# Classify a saved training log by model generation and task.
 def identify_log(path: Path, data):
     s = str(path).lower().replace("-", "_").replace(" ", "_")
     if "yolo11" in s or "v11" in s or "11n_" in s:
@@ -127,7 +129,7 @@ def identify_log(path: Path, data):
         return None
     return version + "_" + model
 
-
+# Search for results.csv without descending into dataset image trees.
 def discover_logs(roots):
     skip = {"images", "labels", "__pycache__", ".git", "site_packages", "venv",
             ".venv", "dataset", "datasets", "node_modules", "runs_cache"}
@@ -157,7 +159,7 @@ def discover_logs(roots):
                     WARNINGS.append("Could not read " + str(path) + ": " + str(exc))
     return found
 
-
+# Choose the longest available epoch record and flag ambiguous alternatives.
 def select_logs(roots):
     defaults = {
         "YOLO26_PALLET": HERE / "data" / "yolo26_detector_results.csv",
@@ -193,7 +195,7 @@ def select_logs(roots):
         SOURCE_LOG.append(kind + ": " + str(path) + " (" + str(epoch_count) + " epochs)")
     return logs
 
-
+# Compute a centered moving average without filling missing epochs with fabricated values.
 def smooth(y, window):
     y = np.asarray(y, dtype=float)
     valid = np.isfinite(y).astype(float)
@@ -204,7 +206,7 @@ def smooth(y, window):
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.where(den > 0, num / den, np.nan)
 
-
+# Initialize a plot with consistent titles, labels and style.
 def setup(title, subtitle, ylabel, xlabel="Epoch"):
     fig, ax = plt.subplots(figsize=(12.8, 7.2))
     fig.suptitle(title, x=0.085, y=0.962, ha="left", fontsize=22,
@@ -219,11 +221,11 @@ def setup(title, subtitle, ylabel, xlabel="Epoch"):
     ax.tick_params(axis="both", length=0, pad=8)
     return fig, ax
 
-
+# Record source context on the figure.
 def footer(fig, text):
     fig.text(0.085, 0.065, text, color="#6F7F90", fontsize=9.4, va="top")
 
-
+# Write the generated chart to the output directory.
 def save(fig, out_dir, basename, description, source):
     out_dir.mkdir(parents=True, exist_ok=True)
     png = out_dir / (basename + ".png")
@@ -235,7 +237,7 @@ def save(fig, out_dir, basename, description, source):
                      "source": source, "svg": str(svg)})
     print("  Created", png.name)
 
-
+# Adjust axis labels and limits for readable charts.
 def tidy_y(ax, vals, percent=False):
     clean = np.concatenate([np.asarray(v, dtype=float)[np.isfinite(v)] for v in vals if len(v)])
     if not len(clean):
@@ -250,7 +252,7 @@ def tidy_y(ax, vals, percent=False):
         ax.set_ylim(max(0., low - pad) if low >= 0 else low - pad, high + pad)
     ax.yaxis.set_major_locator(MaxNLocator(nbins=6))
 
-
+# Draw epoch-wise curves for available metrics.
 def line_chart(out_dir, filename, title, subtitle, xlabel, ylabel,
                x, series, source, window=5, percent=False, raw=True):
     fig, ax = setup(title, subtitle, ylabel, xlabel)
@@ -283,7 +285,7 @@ def line_chart(out_dir, filename, title, subtitle, xlabel, ylabel,
     footer(fig, detail + "  Source: " + source)
     save(fig, out_dir, filename, title, source)
 
-
+# Compare reported values without inventing missing measurements.
 def bar_chart(out_dir, filename, title, subtitle, labels, values, ylabel,
               source, colors=None, labels_as_percent=False, notes="", max_y=None):
     vals = np.asarray(values, dtype=float)
@@ -304,7 +306,7 @@ def bar_chart(out_dir, filename, title, subtitle, labels, values, ylabel,
     footer(fig, notes + ("  " if notes else "") + "Source: " + source)
     save(fig, out_dir, filename, title, source)
 
-
+# Draw grouped percentage comparisons.
 def grouped_percent(out_dir, filename, title, subtitle, groups, names, series, source, notes=""):
     fig, ax = setup(title, subtitle, "Percent (%)", "")
     n = len(groups)
@@ -324,7 +326,7 @@ def grouped_percent(out_dir, filename, title, subtitle, groups, names, series, s
     footer(fig, notes + " Source: " + source)
     save(fig, out_dir, filename, title, source)
 
-
+# Show the recorded train, validation and test dataset counts.
 def stacked_datasets(out_dir):
     fig, ax = setup("YOLO26 dataset splits", "Image counts; detector has multiple pallet boxes per frame.",
                     "Number of images", "")
@@ -345,7 +347,7 @@ def stacked_datasets(out_dir):
     footer(fig,"Detector labels: 761 train / 106 validation / 105 test = 972 boxes. Source: Report Table 4.")
     save(fig,out_dir,"01_yolo26_dataset_splits","YOLO26 dataset splits","Report Table 4")
 
-
+# Draw a matrix with its original count values.
 def heatmap(out_dir,filename,title,subtitle,matrix,rowlabels,collabels,source):
     a=np.asarray(matrix,dtype=int)
     fig,ax=setup(title,subtitle,"Actual label","Predicted label")
@@ -363,7 +365,7 @@ def heatmap(out_dir,filename,title,subtitle,matrix,rowlabels,collabels,source):
     footer(fig,"Counts reproduce the recorded test confusion matrix; no model predictions were fabricated. Source: "+source)
     save(fig,out_dir,filename,title,source)
 
-
+# Generate detector learning curves from recorded metrics.
 def draw_detector_training(kind,log,dest,window):
     source_path, data = log
     label = "YOLO11" if "YOLO11" in kind else "YOLO26"
@@ -412,7 +414,7 @@ def draw_detector_training(kind,log,dest,window):
             "Actual optimizer learning-rate schedule (no artificial smoothing).","Epoch","Learning rate",
             xs,[("Learning rate",lr,BLUE)],source,window,raw=False)
 
-
+# Generate classifier learning curves from recorded metrics.
 def draw_classifier_training(kind,log,dest,window):
     source_path,data=log
     label = "YOLO11" if kind.startswith("YOLO11") else "YOLO26"
@@ -438,7 +440,7 @@ def draw_classifier_training(kind,log,dest,window):
                    "Training-run validation accuracy, not held-out test accuracy.","Epoch","Top-1 accuracy",
                    x,[("Top-1",acc,GREEN)],source,window,percent=True)
 
-
+# Visualize the documented evaluation metrics separately from training curves.
 def draw_report_metrics(out):
     ds=out/"07_Report_Comparisons"
     stacked_datasets(ds)
@@ -507,7 +509,7 @@ def draw_report_metrics(out):
         bar_chart(ds,filename,title,"YOLO11n and YOLO26n from standardized benchmarks, not the CREST experiment.",
             ["YOLO11n","YOLO26n"],vals,unit,"Report Table 14",[BLUE,TEAL],notes=explain)
 
-
+# Copy available reference figures rather than synthesize missing evidence.
 def copy_reference_images(out):
     folder=HERE/"reference_originals"
     if not folder.exists(): return
@@ -521,7 +523,7 @@ def copy_reference_images(out):
                          "source":"Original CREST project ZIP or report figure ZIP (name identifies provenance)",
                          "svg":""})
 
-
+# Save the figure manifest, source notes and archive.
 def write_report_and_zip(out,logs,window):
     info=out/"README_READ_FIRST.txt"
     msg=[
@@ -572,7 +574,7 @@ def write_report_and_zip(out,logs,window):
             if p.is_file(): z.write(p,arcname=str(p.relative_to(out.parent)))
     return archive
 
-
+# Collect source logs and generate the research figures.
 def main():
     p=argparse.ArgumentParser(description="CREST publication-ready graphs from real training logs")
     p.add_argument("--search",action="append",default=[],metavar="FOLDER",
@@ -607,7 +609,6 @@ def main():
     if WARNINGS:
         print("Warnings:")
         for w in WARNINGS:print(" -",w)
-
 
 if __name__=="__main__":
     main()

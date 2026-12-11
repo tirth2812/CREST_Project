@@ -12,7 +12,6 @@ import torch
 import ultralytics
 from ultralytics import YOLO
 
-
 ROOT = Path(r"C:\Do_Not_Delete_PLC\Conference")
 FINAL = ROOT / "07_Final_Empty_Accepted_Rejected_System"
 PALLET_DATA = ROOT / "00_Pallet_100_YOLO26_Dataset_v2"
@@ -57,20 +56,20 @@ EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 DEVICE = 0 if torch.cuda.is_available() else "cpu"
 LINES = []
 
-
+# Mirror each report line to the terminal and the saved text report.
 def say(*parts):
     message = " ".join(str(part) for part in parts)
     print(message, flush=True)
     LINES.append(message)
 
-
+# Start a new report section with a consistent heading.
 def section(name):
     say()
     say("=" * 72)
     say(name)
     say("=" * 72)
 
-
+# Count and enumerate image files without treating README files as samples.
 def files_in(folder):
     if not folder.is_dir():
         return []
@@ -79,7 +78,7 @@ def files_in(folder):
         if p.is_file() and p.suffix.lower() in EXT
     )
 
-
+# Hash a model in chunks instead of reading the entire checkpoint into memory.
 def file_hash(path):
     hash_obj = hashlib.sha256()
     with path.open("rb") as f:
@@ -87,7 +86,7 @@ def file_hash(path):
             hash_obj.update(chunk)
     return hash_obj.hexdigest()
 
-
+# Inspect checkpoint metadata and parameters; report unreadable weights rather than inventing details.
 def describe_model(title, path):
     say(title)
     say("  Path:", path)
@@ -111,7 +110,7 @@ def describe_model(title, path):
         say("  COULD NOT READ MODEL METADATA:", repr(exc))
         return None
 
-
+# Audit image/label counts, classes and dimensions by split.
 def describe_detection_data():
     section("2. PALLET DETECTION DATASET AND ANNOTATIONS")
     say("Dataset:", PALLET_DATA)
@@ -152,8 +151,8 @@ def describe_detection_data():
     manifest = PALLET_DATA / "split_manifest.csv"
     if manifest.is_file():
         with manifest.open(newline="", encoding="utf-8") as stream:
-            rows = list(csv.DictReader(stream))
-        counts = Counter((r.get("split"), r.get("source_type")) for r in rows)
+            # Count split provenance while reading, instead of retaining the full CSV.
+            counts = Counter((r.get("split"), r.get("source_type")) for r in csv.DictReader(stream))
         say("Dataset origin by split:")
         for (split, origin), count in sorted(counts.items()):
             say(f"  {split} / {origin}: {count} images")
@@ -161,7 +160,7 @@ def describe_detection_data():
     say("NOTE: Training used 80; validation 10; locked test 10.")
     say("Image/annotation quality: manually reviewed; no independent audit recorded.")
 
-
+# Report per-class split counts and a bounded sample of crop dimensions.
 def describe_classification_data(title, path, labels):
     section(title)
     say("Dataset:", path)
@@ -188,7 +187,7 @@ def describe_classification_data(title, path, labels):
             say(f"  {split} first {min(30, len(imgs))} image dimensions:",
                 dict(sizes))
 
-
+# Read the saved training arguments and logs as recorded, not inferred from the final model name.
 def training_details():
     section("6. TRAINING SETTINGS AND TRAINING CURVE")
     args_path = PALLET_RUN / "args.yaml"
@@ -272,7 +271,7 @@ def training_details():
     else:
         say("  Not found in copied Conference artifacts.")
 
-
+# Summarize the historical marking experiment records when available.
 def historical_symbol_results():
     section("8. RECORDED X/NO_X FINAL-HARD RESULTS")
     say("Source:", HARD_RESULTS)
@@ -295,7 +294,7 @@ def historical_symbol_results():
             say(name, "summary not found in file format.")
     say("This is saved test evidence, separate from re-evaluation below.")
 
-
+# Report the detector comparison and existing figure paths.
 def old_vs_new():
     section("7. PALLET DETECTOR: COMMON HELD-OUT TEST COMPARISON")
     say("Source:", COMPARISON)
@@ -336,7 +335,7 @@ def old_vs_new():
                 if (folder / name).is_file():
                     say("  FIGURE:", folder / name)
 
-
+# Stream classifier predictions in batches and accumulate the confusion matrix.
 def evaluate_classifier(title, model, folder, classes, split):
     say()
     say(f"{title} / {split.upper()} HOLDOUT OR VALIDATION")
@@ -418,7 +417,7 @@ def evaluate_classifier(title, model, folder, classes, split):
     if len(errors) > 30:
         say("    More error filenames omitted;", len(errors) - 30, "additional")
 
-
+# Assemble a report from the available local artifacts and model evaluations.
 def main():
     section("CREST - COMPLETE CONFERENCE MODEL EVIDENCE REPORT")
     say("Report generated:", datetime.now().isoformat(timespec="seconds"))
@@ -511,7 +510,6 @@ def main():
     say()
     say("SAVED REPORT:", report_path)
     say("Copy terminal text above OR open the saved .txt file.")
-
 
 if __name__ == "__main__":
     main()

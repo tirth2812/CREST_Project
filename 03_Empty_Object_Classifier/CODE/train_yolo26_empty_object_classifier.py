@@ -1,11 +1,13 @@
+# Historical fair-comparison training script; see the final dataset reproduction entry point in this stage.
+
 from pathlib import Path
 import csv
 import json
 import shutil
+import argparse
 
 import torch
 from ultralytics import YOLO
-
 
 # ============================================================
 # CREST YOLO26
@@ -25,7 +27,6 @@ from ultralytics import YOLO
 #
 # YOLO11n-cls -> YOLO26n-cls
 # ============================================================
-
 
 # ============================================================
 # PATHS
@@ -63,7 +64,6 @@ VAL_OBJECT = (
     / "val"
     / "OBJECT_PRESENT"
 )
-
 
 MODEL_DIR = (
     STAGE_DIR
@@ -119,7 +119,6 @@ SPLIT_MANIFEST_PATH = (
     / "yolo26_empty_object_exact_split.json"
 )
 
-
 # ============================================================
 # MODEL / TRAINING SETTINGS
 #
@@ -149,7 +148,6 @@ WEIGHT_DECAY = 0.0005
 
 SEED = 42
 
-
 # ============================================================
 # AUGMENTATION
 # ============================================================
@@ -166,7 +164,6 @@ FLIP_UD = 0.0
 
 ERASING = 0.0
 
-
 SUPPORTED_EXTENSIONS = {
     ".jpg",
     ".jpeg",
@@ -177,11 +174,11 @@ SUPPORTED_EXTENSIONS = {
     ".tiff",
 }
 
-
 # ============================================================
 # HELPERS
 # ============================================================
 
+# Enumerate only actual images in the fixed comparison split.
 def collect_images(folder):
 
     if not folder.exists():
@@ -202,7 +199,7 @@ def collect_images(folder):
         )
     )
 
-
+# Normalize prediction labels without confusing EMPTY with marking class NO_X.
 def normalize_class(name):
 
     text = str(
@@ -219,21 +216,14 @@ def normalize_class(name):
         "_"
     )
 
-    if text == "EMPTY":
-
-        return "EMPTY"
-
-    if text == "OBJECT_PRESENT":
-
-        return "OBJECT_PRESENT"
-
+    # Both valid labels are already normalized by the replacements above.
     return text
-
 
 # ============================================================
 # VERIFY EXACT FINAL DATASET
 # ============================================================
 
+# Verify the historical 95/25 per-class split; this is not the final 148-image dataset.
 def verify_dataset():
 
     train_empty = collect_images(
@@ -251,7 +241,6 @@ def verify_dataset():
     val_object = collect_images(
         VAL_OBJECT
     )
-
 
     print()
     print("=" * 70)
@@ -278,7 +267,6 @@ def verify_dataset():
         f"{len(val_object)}"
     )
 
-
     expected = {
 
         "train_empty":
@@ -293,7 +281,6 @@ def verify_dataset():
         "val_object":
             25,
     }
-
 
     actual = {
 
@@ -310,7 +297,6 @@ def verify_dataset():
             len(val_object),
     }
 
-
     if actual != expected:
 
         raise RuntimeError(
@@ -319,7 +305,6 @@ def verify_dataset():
             f"Expected:\n{expected}\n\n"
             f"Found:\n{actual}\n"
         )
-
 
     manifest = {
 
@@ -384,12 +369,10 @@ def verify_dataset():
         },
     }
 
-
     RESULTS_DIR.mkdir(
         parents=True,
         exist_ok=True
     )
-
 
     SPLIT_MANIFEST_PATH.write_text(
 
@@ -401,14 +384,13 @@ def verify_dataset():
         encoding="utf-8"
     )
 
-
     return manifest
-
 
 # ============================================================
 # VALIDATION EVALUATION
 # ============================================================
 
+# Record one prediction per validation crop and report per-class accuracy.
 def evaluate_validation(model):
 
     rows = []
@@ -416,7 +398,6 @@ def evaluate_validation(model):
     total = 0
 
     correct = 0
-
 
     per_class = {
 
@@ -431,7 +412,6 @@ def evaluate_validation(model):
         },
     }
 
-
     class_folders = {
 
         "EMPTY":
@@ -440,7 +420,6 @@ def evaluate_validation(model):
         "OBJECT_PRESENT":
             VAL_OBJECT,
     }
-
 
     for actual_class, folder in class_folders.items():
 
@@ -461,7 +440,6 @@ def evaluate_validation(model):
                 verbose=False,
 
             )[0]
-
 
             if result.probs is None:
 
@@ -485,13 +463,11 @@ def evaluate_validation(model):
                     result.probs.top1conf.item()
                 )
 
-
             is_correct = (
                 predicted_class
                 ==
                 actual_class
             )
-
 
             total += 1
 
@@ -499,13 +475,11 @@ def evaluate_validation(model):
                 is_correct
             )
 
-
             per_class[
                 actual_class
             ][
                 "total"
             ] += 1
-
 
             per_class[
                 actual_class
@@ -514,7 +488,6 @@ def evaluate_validation(model):
             ] += int(
                 is_correct
             )
-
 
             rows.append({
 
@@ -537,7 +510,6 @@ def evaluate_validation(model):
                         else "WRONG"
                     ),
             })
-
 
     for class_name in per_class:
 
@@ -569,7 +541,6 @@ def evaluate_validation(model):
             else 0.0
         )
 
-
     metrics = {
 
         "total":
@@ -593,7 +564,6 @@ def evaluate_validation(model):
         "per_class":
             per_class,
     }
-
 
     with PREDICTIONS_PATH.open(
         "w",
@@ -620,15 +590,19 @@ def evaluate_validation(model):
             rows
         )
 
-
     return metrics
-
 
 # ============================================================
 # MAIN
 # ============================================================
 
+# Run the historical fair-comparison recipe only when rebuilding has been explicitly authorized.
 def main():
+    parser = argparse.ArgumentParser(description="Historical fair YOLO11/YOLO26 classifier comparison")
+    parser.add_argument("--allow-rebuild", action="store_true", help="Allow replacing historical training outputs")
+    args = parser.parse_args()
+    if not args.allow_rebuild:
+        parser.error("Historical trainer replaces its run and checkpoint; use --allow-rebuild only in a disposable copy.")
 
     if not torch.cuda.is_available():
 
@@ -636,9 +610,7 @@ def main():
             "CUDA GPU is not available."
         )
 
-
     manifest = verify_dataset()
-
 
     MODEL_DIR.mkdir(
         parents=True,
@@ -654,7 +626,6 @@ def main():
         parents=True,
         exist_ok=True
     )
-
 
     # ========================================================
     # BACK UP CURRENT YOLO26 MODEL
@@ -680,7 +651,6 @@ def main():
             BACKUP_MODEL
         )
 
-
     # ========================================================
     # REMOVE ONLY OLD FAIR-COMPARISON RUN
     # ========================================================
@@ -690,7 +660,6 @@ def main():
         shutil.rmtree(
             RUN_DIR
         )
-
 
     # ========================================================
     # SAVE CONFIG
@@ -773,7 +742,6 @@ def main():
         },
     }
 
-
     CONFIG_PATH.write_text(
 
         json.dumps(
@@ -783,7 +751,6 @@ def main():
 
         encoding="utf-8"
     )
-
 
     # ========================================================
     # TRAIN YOLO26
@@ -807,11 +774,9 @@ def main():
 
     print()
 
-
     model = YOLO(
         BASE_MODEL
     )
-
 
     model.train(
 
@@ -868,7 +833,6 @@ def main():
         verbose=True,
     )
 
-
     # ========================================================
     # COPY BEST MODEL
     # ========================================================
@@ -879,7 +843,6 @@ def main():
         / "best.pt"
     )
 
-
     if not best_source.exists():
 
         raise FileNotFoundError(
@@ -888,12 +851,10 @@ def main():
             f"{best_source}"
         )
 
-
     shutil.copy2(
         best_source,
         FINAL_MODEL
     )
-
 
     print()
     print(
@@ -903,7 +864,6 @@ def main():
     print(
         FINAL_MODEL
     )
-
 
     # ========================================================
     # VERIFY CLASS MAPPING
@@ -915,7 +875,6 @@ def main():
         )
     )
 
-
     print()
     print(
         "MODEL CLASS MAPPING:"
@@ -925,7 +884,6 @@ def main():
         best_model.names
     )
 
-
     # ========================================================
     # VALIDATION
     # ========================================================
@@ -933,7 +891,6 @@ def main():
     metrics = evaluate_validation(
         best_model
     )
-
 
     METRICS_PATH.write_text(
 
@@ -944,7 +901,6 @@ def main():
 
         encoding="utf-8"
     )
-
 
     # ========================================================
     # RESULTS
@@ -967,7 +923,6 @@ def main():
         f"{metrics['accuracy']:.4f}"
     )
 
-
     for class_name in (
         "EMPTY",
         "OBJECT_PRESENT"
@@ -989,7 +944,6 @@ def main():
             f"{class_metrics['accuracy']:.4f}"
             f")"
         )
-
 
     print()
     print(
@@ -1017,7 +971,6 @@ def main():
     print(
         PREDICTIONS_PATH
     )
-
 
 if __name__ == "__main__":
 

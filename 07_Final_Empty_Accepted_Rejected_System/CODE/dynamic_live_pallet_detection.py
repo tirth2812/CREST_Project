@@ -1,3 +1,5 @@
+# Detector and conveyor calibration helper used by the integrated runtime.
+
 from pathlib import Path
 import json
 import math
@@ -49,6 +51,7 @@ WINDOW_CALIBRATION = "CREST Freehand Conveyor Boundary Calibration"
 SAVE_DIR.mkdir(parents=True, exist_ok=True)
 
 
+# Write the historical standalone run instructions.
 def write_readme():
     text = f"""
 CREST DYNAMIC LIVE PALLET DETECTION
@@ -239,6 +242,7 @@ The system does NOT assume 6 pallets.
     README_FILE.write_text(text, encoding="utf-8")
 
 
+# Measure spacing between sampled calibration points.
 def point_distance(point_a, point_b):
     return math.hypot(
         point_a[0] - point_b[0],
@@ -246,6 +250,7 @@ def point_distance(point_a, point_b):
     )
 
 
+# Store calibration points relative to camera dimensions.
 def normalize_points(points):
     return [
         [
@@ -256,6 +261,7 @@ def normalize_points(points):
     ]
 
 
+# Convert the saved normalized coordinates back to current frame pixels.
 def denormalize_points(points, width, height):
     result = []
 
@@ -270,6 +276,7 @@ def denormalize_points(points, width, height):
     return np.array(result, dtype=np.int32)
 
 
+# Remove redundant points before saving a polygon.
 def clean_polygon(points):
     if len(points) < 3:
         return points
@@ -304,6 +311,7 @@ def clean_polygon(points):
     ]
 
 
+# Persist the inner and outer conveyor boundaries.
 def save_boundary(outer_points, inner_points):
     outer_clean = clean_polygon(outer_points)
     inner_clean = clean_polygon(inner_points)
@@ -329,6 +337,7 @@ def save_boundary(outer_points, inner_points):
     return data
 
 
+# Read the existing boundary for the current camera setup.
 def load_boundary():
     if not BOUNDARY_FILE.exists():
         return None
@@ -368,6 +377,7 @@ def load_boundary():
         return None
 
 
+# Rasterize the outer polygon and subtract the inner polygon to form the valid conveyor region.
 def create_ring_mask(frame_shape, boundary):
     height, width = frame_shape[:2]
 
@@ -403,6 +413,7 @@ def create_ring_mask(frame_shape, boundary):
     return mask, outer, inner
 
 
+# Let the operator draw and confirm the conveyor boundaries.
 def calibration_screen(
     frame,
     existing_boundary=None,
@@ -443,6 +454,7 @@ def calibration_screen(
 
         state["mode"] = "saved"
 
+    # Accept a new calibration point when it is sufficiently separated from the last point.
     def add_point(x, y):
         if state["mode"] == "outer":
             points = state["outer"]
@@ -465,6 +477,7 @@ def calibration_screen(
         ) >= FREEHAND_MIN_DISTANCE:
             points.append(new_point)
 
+    # Capture freehand boundary drawing events.
     def mouse_callback(
         event,
         x,
@@ -755,6 +768,7 @@ def calibration_screen(
                 return boundary
 
 
+# Compute the overlap score used to associate detections with previous tracks.
 def box_iou(box_a, box_b):
     ax1, ay1, ax2, ay2 = box_a
     bx1, by1, bx2, by2 = box_b
@@ -804,6 +818,7 @@ def box_iou(box_a, box_b):
     return intersection / union
 
 
+# Measure the fraction of a clipped detection lying on the conveyor.
 def ring_overlap_ratio(
     box,
     ring_mask,
@@ -865,6 +880,7 @@ def ring_overlap_ratio(
     )
 
 
+# Check whether the clipped bounding-box center falls inside the valid region.
 def box_center_inside_ring(
     box,
     ring_mask,
@@ -905,11 +921,13 @@ def box_center_inside_ring(
     )
 
 
+# Associate visible detections, age unmatched tracks and confirm stable track IDs.
 class DynamicTracker:
     def __init__(self):
         self.tracks = {}
         self.next_id = 1
 
+    # Match each detection at most once, retain recent tracks and expire stale ones.
     def update(self, detections):
         for track in self.tracks.values():
             track["matched"] = False
@@ -1053,6 +1071,7 @@ class DynamicTracker:
         return confirmed
 
 
+# Run the detector and convert class-zero predictions into CPU box records.
 def get_yolo_detections(
     model,
     frame,
@@ -1072,7 +1091,9 @@ def get_yolo_detections(
     if result.boxes is None:
         return detections
 
-    for box in result.boxes:
+    # One device-to-host transfer for the frame avoids per-box GPU synchronization.
+    # Keep Ultralytics' Boxes interface so coordinate and class handling stay unchanged.
+    for box in result.boxes.cpu():
         class_id = int(
             box.cls[0].item()
         )
@@ -1108,6 +1129,7 @@ def get_yolo_detections(
     return detections
 
 
+# Separate accepted conveyor detections from rejected boxes without changing detector thresholds.
 def filter_by_ring(
     detections,
     ring_mask,
@@ -1149,6 +1171,7 @@ def filter_by_ring(
     return accepted, rejected
 
 
+# Draw the region, raw detections and confirmed tracks for the operator.
 def draw_live_frame(
     frame,
     outer_polygon,
@@ -1333,6 +1356,7 @@ def draw_live_frame(
     return output
 
 
+# Load the model and calibration, then run the standalone camera loop.
 def main():
     write_readme()
 
@@ -1434,6 +1458,7 @@ def main():
         cv2.WINDOW_NORMAL,
     )
 
+    mask_shape = None
     while True:
         success, frame = cap.read()
 
@@ -1443,14 +1468,11 @@ def main():
             )
             break
 
-        (
-            ring_mask,
-            outer_polygon,
-            inner_polygon,
-        ) = create_ring_mask(
-            frame.shape,
-            boundary,
-        )
+        # The calibrated polygons do not change between frames. Rebuild only
+        # after a resolution change or an explicit recalibration.
+        if mask_shape != frame.shape[:2]:
+            ring_mask, outer_polygon, inner_polygon = create_ring_mask(frame.shape, boundary)
+            mask_shape = frame.shape[:2]
 
         raw_detections = (
             get_yolo_detections(
@@ -1517,6 +1539,7 @@ def main():
 
         elif key == ord("c"):
             tracker = DynamicTracker()
+            mask_shape = None
 
             boundary = calibration_screen(
                 frame,

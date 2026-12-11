@@ -1,42 +1,22 @@
 # 64_crest_single_rfid_reader_check.py
 
-**Stage:** Final live inspection and persistent RFID identity
-**Source path in package:** `07_Final_Empty_Accepted_Rejected_System/TOOLS/64_crest_single_rfid_reader_check.py`
+**Purpose:** Read-only single-reader check
 
-## Purpose
+Read four RFID input words in one PLC request, map known tags and print new physical arrivals with timestamps. Existing polling, empty-latch and error behavior are preserved.
 
-Read-only PLC reader test that displays one reader's physical pallet numbers at a time.
+## Operating notes
 
-## Original file
+Run with `--reader 1` or `--reader 2` only when authorized to read the lab PLC. No camera or PLC writes. No additional speed optimization was warranted.
 
-Copied from `C:\Do_Not_Delete_PLC\Conference\07_Final_Empty_Accepted_Rejected_System\CODE\64_crest_single_rfid_reader_check.py`. This README is generated; the Python file is unchanged.
+See the [stage code guide](README.md) for the larger pipeline.
 
-## Operational context
+## Source map
+| Function or class | Line |
+|---|---:|
+| `read_one_reader` | 27 |
+| `stamp` | 45 |
+| `main` | 49 |
 
-This module is retained as a development, annotation, training, live-stage or evaluation artifact. Do not assume it is the default live entrypoint. Read its arguments and source before using it with lab hardware.
+## Verification scope
 
-## Source code map
-
-These entries are extracted from the copied file; the text in the last column is an overview, not a replacement for reading implementation details.
-
-### Top-level functions
-
-| Function | Line | Responsibility |
-|---|---:|---|
-| `read_one_reader()` | 28 | Read four words of exactly one RFID reader (read-only). |
-| `stamp()` | 46 | Handles stamp; precise behavior is in the source. |
-| `main()` | 50 | Run the program's main processing loop. |
-
-## Imported Python modules
-
-`argparse`, `datetime`, `time`
-
-## CLI strings visible in source
-
-`--reader`
-
-These text matches are not verified command-line options. Inspect the actual diagnostic source before running.
-
-## Preservation
-
-Only this Markdown document was generated; the program source has not been edited.
+Syntax checked. Targeted offline checks are summarized in the [package audit](../../PACKAGE_AUDIT.md). No new real model inference, retraining or physical actuation is claimed.

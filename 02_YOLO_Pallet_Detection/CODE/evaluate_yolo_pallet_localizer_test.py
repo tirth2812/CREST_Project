@@ -1,3 +1,5 @@
+# Historical detector experiment and evaluation utilities. See Stage 00 for the improved detector.
+
 from pathlib import Path
 import importlib.util
 import json
@@ -5,7 +7,6 @@ import sys
 
 import cv2
 from ultralytics import YOLO
-
 
 # ============================================================
 # CREST - YOLO PALLET LOCALIZER TEST EVALUATION
@@ -23,7 +24,6 @@ from ultralytics import YOLO
 # - FULL SOURCE IMAGE
 # - NO TOP_CROP
 # ============================================================
-
 
 ROOT = Path(
     r"C:\Do_Not_Delete_PLC\original images"
@@ -79,7 +79,6 @@ RUNTIME_ARTIFACTS = (
     / "crest_runtime_artifacts"
 )
 
-
 # ============================================================
 # CHECK FILES
 # ============================================================
@@ -104,7 +103,6 @@ for path in required_files:
 
     print("FOUND:", path)
 
-
 # ============================================================
 # IMPORT CREST PIPELINE
 # ============================================================
@@ -124,7 +122,6 @@ crest = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = crest
 
 spec.loader.exec_module(crest)
-
 
 # ============================================================
 # LOAD CONFIG + ANNOTATIONS
@@ -166,7 +163,6 @@ NMS_IOU = float(
     yolo_config["nms_iou"]
 )
 
-
 print("\n" + "=" * 72)
 print("LOCKED TEST CONFIGURATION")
 print("=" * 72)
@@ -181,7 +177,6 @@ print("NMS IoU:", NMS_IOU)
 print("FULL SOURCE IMAGE")
 print("NO TOP_CROP")
 print("NO PARAMETER TUNING")
-
 
 # ============================================================
 # GROUND TRUTH
@@ -216,7 +211,6 @@ if total_gt != 30:
         f"Expected 30 test pallets, found {total_gt}."
     )
 
-
 # ============================================================
 # LOAD TRAINED YOLO
 # ============================================================
@@ -228,7 +222,6 @@ detector = YOLO(
 )
 
 print("Model loaded.")
-
 
 # ============================================================
 # RUN TEST INFERENCE
@@ -244,7 +237,6 @@ DEBUG_DIR.mkdir(
 print("\n" + "=" * 72)
 print("RUNNING TEST INFERENCE")
 print("=" * 72)
-
 
 for index, image_name in enumerate(
     test_names,
@@ -301,19 +293,10 @@ for index, image_name in enumerate(
             and len(result.boxes) > 0
         ):
 
-            boxes = (
-                result.boxes.xyxy
-                .detach()
-                .cpu()
-                .numpy()
-            )
-
-            scores = (
-                result.boxes.conf
-                .detach()
-                .cpu()
-                .numpy()
-            )
+            # Transfer the detection tensor once rather than synchronizing twice.
+            cpu_boxes = result.boxes.cpu()
+            boxes = cpu_boxes.xyxy.detach().numpy()
+            scores = cpu_boxes.conf.detach().numpy()
 
             for box, score in zip(
                 boxes,
@@ -344,7 +327,6 @@ for index, image_name in enumerate(
         f"{image_name}: "
         f"{len(detections)} detections"
     )
-
 
     # ========================================================
     # SAVE DEBUG IMAGE
@@ -383,7 +365,6 @@ for index, image_name in enumerate(
             2,
         )
 
-
     for pred_index, detection in enumerate(
         detections,
         start=1,
@@ -419,7 +400,6 @@ for index, image_name in enumerate(
             2,
         )
 
-
     safe_name = (
         image_name
         .replace("/", "__")
@@ -434,7 +414,6 @@ for index, image_name in enumerate(
         debug,
     )
 
-
 # ============================================================
 # EXACT CREST METRICS
 # ============================================================
@@ -443,7 +422,6 @@ metrics = crest.localization_metrics(
     predictions,
     grouped_test_gt,
 )
-
 
 # ============================================================
 # SAVE RESULT
@@ -473,7 +451,6 @@ output = {
     "parameters_tuned_on_test": False,
 }
 
-
 RESULT_PATH.write_text(
     json.dumps(
         output,
@@ -481,7 +458,6 @@ RESULT_PATH.write_text(
     ),
     encoding="utf-8",
 )
-
 
 # ============================================================
 # APPEND TEST RESULT TO README
@@ -534,7 +510,6 @@ with README_PATH.open(
         f"False negatives: {metrics['false_negatives']}\n"
     )
 
-
 # ============================================================
 # FINAL OUTPUT
 # ============================================================
@@ -568,7 +543,6 @@ print(
     metrics["false_negatives"],
 )
 
-
 print("\n" + "=" * 72)
 print("DINO TEST BASELINE")
 print("=" * 72)
@@ -580,7 +554,6 @@ print("F1:        0.8929")
 print("Mean IoU:  0.7023")
 print("FP: 1")
 print("FN: 5")
-
 
 print("\nSaved test metrics:")
 print(RESULT_PATH)

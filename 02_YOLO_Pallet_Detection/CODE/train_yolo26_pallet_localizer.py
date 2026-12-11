@@ -1,11 +1,14 @@
+# Historical detector experiment and evaluation utilities. See Stage 00 for the improved detector.
+
 from pathlib import Path
 import json
 import shutil
+from functools import lru_cache
+import argparse
 
 import cv2
 import torch
 from ultralytics import YOLO
-
 
 STAGE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_DIR = STAGE_DIR.parent
@@ -41,34 +44,43 @@ BATCH_SIZE = 8
 SEED = 42
 SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 
-
+# Load saved annotation or split metadata with an explicit missing-file error.
 def load_json(path):
     if not path.exists():
         raise FileNotFoundError(f"Required file not found:\n{path}")
     with path.open("r", encoding="utf-8") as file:
         return json.load(file)
 
-
+# Rebuild generated output only after the caller has authorized the historical rerun.
 def recreate_directory(path):
     if path.exists():
         shutil.rmtree(path)
     path.mkdir(parents=True, exist_ok=True)
 
+@lru_cache(maxsize=1)
+def source_image_index():
+    # Scan the source tree only if a direct filename lookup fails.
+    index = {}
+    for path in SOURCE_IMAGES_DIR.rglob("*"):
+        if path.is_file():
+            index.setdefault(path.name, []).append(path)
+    return index
 
+# Prefer the exact source path; use the indexed fallback for nested images.
 def find_source_image(relative_name):
     filename = Path(relative_name).name
     direct_path = SOURCE_IMAGES_DIR / filename
     if direct_path.exists():
         return direct_path
 
-    matches = list(SOURCE_IMAGES_DIR.rglob(filename))
+    matches = source_image_index().get(filename, [])
     if len(matches) != 1:
         raise FileNotFoundError(
             f"Expected exactly one source image for {relative_name}; found {len(matches)}"
         )
     return matches[0]
 
-
+# Resolve annotations by their stored key, or require a unique filename match.
 def get_annotation_entry(annotation_data, relative_name):
     images = annotation_data.get("images", {})
     if relative_name in images:
@@ -82,7 +94,7 @@ def get_annotation_entry(annotation_data, relative_name):
         )
     return matches[0]
 
-
+# Convert pixel corner coordinates into normalized YOLO center and size values.
 def yolo_label_line(bbox, image_width, image_height):
     x1, y1, x2, y2 = [float(value) for value in bbox]
     box_width = x2 - x1
@@ -99,7 +111,7 @@ def yolo_label_line(bbox, image_width, image_height):
     )
     return f"{values[0]} {values[1]:.8f} {values[2]:.8f} {values[3]:.8f} {values[4]:.8f}"
 
-
+# Build one split using the existing annotation dimensions and source filenames.
 def create_subset(subset_name, relative_names, annotation_data):
     image_destination = DATASET_DIR / "images" / subset_name
     label_destination = DATASET_DIR / "labels" / subset_name
@@ -151,12 +163,12 @@ def create_subset(subset_name, relative_names, annotation_data):
 
     return image_count, box_count
 
-
+# Convert a reported metric to a plain number for JSON serialization.
 def metric_value(metric_object, attribute):
     value = getattr(metric_object, attribute, None)
     return None if value is None else float(value)
 
-
+# Evaluate the selected checkpoint on one named split.
 def evaluate_model(model, split_name):
     result = model.val(
         data=str(DATA_YAML),
@@ -172,7 +184,7 @@ def evaluate_model(model, split_name):
         "mAP50_95": metric_value(result.box, "map"),
     }
 
-
+# Save labeled held-out images for visual inspection.
 def save_test_visuals(model, test_names):
     recreate_directory(VISUAL_DIR)
     for relative_name in test_names:
@@ -188,8 +200,14 @@ def save_test_visuals(model, test_names):
         if not cv2.imwrite(str(output_path), result.plot()):
             raise RuntimeError(f"Could not save visual result:\n{output_path}")
 
-
+# Reproduce the original 20-image experiment, not the improved 100-image detector.
 def main():
+    parser = argparse.ArgumentParser(description="Historical 20-image YOLO26 experiment")
+    parser.add_argument("--allow-rebuild", action="store_true", help="Permit rebuilding the historical dataset and outputs")
+    args = parser.parse_args()
+    if not args.allow_rebuild:
+        parser.error("This historical trainer replaces generated data and weights; use --allow-rebuild only in a disposable copy.")
+    source_image_index.cache_clear()
     if not torch.cuda.is_available():
         raise RuntimeError(
             "CUDA GPU is not available. In Kaggle, enable a GPU accelerator before training."
@@ -295,7 +313,6 @@ def main():
     print(f"Metrics: {METRICS_PATH}")
     print(f"Test visuals: {VISUAL_DIR}")
     print(json.dumps(metrics["heldout_test"], indent=2))
-
 
 if __name__ == "__main__":
     main()

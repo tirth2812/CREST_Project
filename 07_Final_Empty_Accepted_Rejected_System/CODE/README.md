@@ -8,7 +8,7 @@ A vision-driven real-time conveyor pallet inspection system for smart manufactur
 |---|---|
 | `97_path_continuity_pistons.py` | Reference integrated runtime; executable logic preserved from Phase 97. |
 | `98_optimized_pipeline_pistons.py` | Optimized runtime; same inspection and routing rules, with reduced CPU work. |
-| `dynamic_live_pallet_detection.py` | Required detector and conveyor-mask helper; retain the matching version from the original repository. |
+| `dynamic_live_pallet_detection.py` | Required detector and conveyor-mask helper; use the reviewed Stage 07 version. |
 
 Earlier numbered live experiments (including Phase 92) are retained on `conveyor-upload`, not in this release. `check_box_dropouts.py` is a historical log-analysis utility, not a runtime entry point. Retain training, annotation and evaluation utilities needed by the other project stages. Do not delete dependencies based on their names alone.
 
@@ -89,3 +89,23 @@ The optimized script retains the original Phase 98 LUTs, fixed conveyor mask cac
 - Parallel/serial same-frame outputs matched using a fake detector; conveyor mask cache invalidated on frame-size changes.
 
 Tests used synthetic inputs and a stub for the unavailable Ultralytics import. No real inference, camera, model weights, PLC or piston was used. No new FPS improvement or physical routing accuracy is claimed. The supplied branch archive has now been inspected. For release-specific verification and limitations, see [PACKAGE_AUDIT.md](../../PACKAGE_AUDIT.md).
+
+## Stage-wise source review
+
+The Stage 07 `dynamic_live_pallet_detection.py` helper now transfers a complete detection tensor to CPU before iterating boxes; its standalone loop caches the conveyor mask. Both final runtime entry points remain unchanged in this follow-up. `check_box_dropouts.py` counts box-frequency totals in one pass. **New:** `train_final_marking_classifier.py` provides a documented reproduction entry point for the archived medium-focus X/NO_X dataset (84/15/12 per class). It defaults to read-only split verification and requires explicit `--train`, a trusted local YOLO26 classifier initialization checkpoint and a new output folder to train. It uses the recorded core settings (640, 60 epochs, patience 15, batch 8, AdamW, lr 0.0002, weight decay 0.0005, seed 42); full historical arguments and initialization are not available. It does not evaluate the held-out test set or overwrite deployed weights.
+
+### Verify the archived classifier split (no training)
+
+```cmd
+python train_final_marking_classifier.py
+```
+
+For a new experiment only: `python train_final_marking_classifier.py --train --base-model "C:\path\to\trusted_initialization.pt" --output "C:\path\to\new_run"`. Replace the example paths. The exact original initialization and unspecified training options must be recovered before claiming exact replication.
+
+## Current Python files
+
+- [`97_path_continuity_pistons.py`](97_path_continuity_pistons.py)
+- [`98_optimized_pipeline_pistons.py`](98_optimized_pipeline_pistons.py)
+- [`check_box_dropouts.py`](check_box_dropouts.py) — [code guide](check_box_dropouts.py.README.md)
+- [`dynamic_live_pallet_detection.py`](dynamic_live_pallet_detection.py) — [code guide](dynamic_live_pallet_detection.py.README.md)
+- [`train_final_marking_classifier.py`](train_final_marking_classifier.py) — [code guide](train_final_marking_classifier.py.README.md)

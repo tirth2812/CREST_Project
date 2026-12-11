@@ -19,3 +19,11 @@ Python programs and supporting scripts used by this stage. See per-code READMEs 
 `.py`: 1
 
 ## Traceability
+
+## Stage-wise source review
+
+`pallet_annotator.py` retains saved selections and writes the original-coordinate bounding boxes to JSON. Diversity selection reuses its minimum-distance vector instead of allocating a new vector per sample. The original lab source path is retained.
+
+## Current Python files
+
+- [`pallet_annotator.py`](pallet_annotator.py) — [code guide](pallet_annotator.py.README.md)
